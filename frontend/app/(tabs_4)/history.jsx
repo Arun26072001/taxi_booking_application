@@ -1,0 +1,191 @@
+import { useContext, useEffect, useState } from "react";
+import { View, Text, Image, ScrollView, RefreshControl } from "react-native";
+import axios from "axios";
+import NoFound from "../../components/ui/NoFound";
+import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import { EssentialValues } from "../_layout";
+import Loader from "@/components/ui/Loader";
+import { styles } from "../TablePageStyle";
+
+export default function BookingHistory() {
+    const API_BASEURL = process.env.EXPO_PUBLIC_API_BASEURL;
+    const [bookings, setBookings] = useState([]);
+    const [isLoading, setIsLoading] = useState(false);
+    const [errorMsg, setErrorMsg] = useState("");
+    const { data, changeBookings } = useContext(EssentialValues);
+    const { _id, token } = data;
+    const dayMonthFormatter = new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit",
+        month: "short",
+    });
+    const [refreshing, setRefreshing] = useState(false);
+
+    const onRefresh = async () => {
+        setRefreshing(true);
+        getDriverBookings();
+        setRefreshing(false);
+    };
+    // const [dateRangeValue, setDateRangeValue] = useState([]);
+
+    const timeFormatter = new Intl.DateTimeFormat("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+    });
+
+    // async function fetchAllertedBooking() {
+    //     try {
+    //         const alts = await axios.get(`${API_BASEURL}/api/allotment`, {
+    //             headers: { Authorization: data.token }
+    //         });
+    //         setAllotments(alts.data);
+    //     } catch (error) {
+    //         console.log(error);
+    //     }
+    // }
+
+    // function generateXlsxFile() {
+    //     let wb = xlsx.utils.book_new();
+
+    //     // Headers (shortened for Excel sheet)
+    //     const headers = [
+    //         "ID", "Contact", "Name", "Pickup", "Dest", "Type",
+    //         "Email", "Officer", "Vehicle", "Visit", "Done",
+    //         "KM", "Total", "Advance", "Allot.Officer", "Driver",
+    //         "StartKM", "EndKM", "Received"
+    //     ];
+
+    //     const data = [
+    //         headers,
+    //         ...bookings.map((booking) => {
+    //             const vehicle = booking?.allotment?.vehicle;
+    //             return [
+    //                 booking._id || "",
+    //                 booking.customerContact || "",
+    //                 booking.customerName || "",
+    //                 booking.pickupLocation || "",
+    //                 booking.destination || "",
+    //                 booking.tripType || "",
+    //                 booking.email || "",
+    //                 booking.bookingOfficer?.name || "",
+    //                 vehicle ? `${vehicle.name} ${vehicle.vehicleNo}` : "N/A",
+    //                 Array.isArray(booking.placesToVisit) ? booking.placesToVisit.join(", ") : "",
+    //                 booking.tripCompleted ? "Yes" : "No",
+    //                 booking.totalKm || "",
+    //                 booking.totalPayment || "",
+    //                 booking.advancePayment || "",
+    //                 booking.allotment?.allotmentOfficer?.name || "",
+    //                 booking.allotment?.driver?.name || "",
+    //                 booking.vehicleInTrip?.startingKm || "",
+    //                 booking.vehicleInTrip?.closingKm || "",
+    //                 booking.vehicleInTrip?.receivedAmount || ""
+    //             ];
+    //         })
+    //     ];
+
+    //     let ws = xlsx.utils.aoa_to_sheet(data);
+
+    //     // Optional: Set column widths
+    //     ws['!cols'] = headers.map(h => ({ wch: h.length + 5 }));
+
+    //     xlsx.utils.book_append_sheet(wb, ws, "MyBookingSheet", true);
+    //     const base64 = xlsx.write(wb, { type: "base64" });
+
+    //     const fileName = FileSystem.documentDirectory + "MyExcelSheet.xlsx";
+    //     FileSystem.writeAsStringAsync(fileName, base64, {
+    //         encoding: FileSystem.EncodingType.Base64
+    //     }).then(() => {
+    //         Sharing.shareAsync(fileName);
+    //     });
+    // }
+
+    async function getDriverBookings() {
+        setIsLoading(true);
+        try {
+            const trips = await axios.get(`${API_BASEURL}/api/booking/driver-booking/${_id}`, {
+                headers: { Authorization: token }
+            });
+            setBookings(trips.data.filter((data) => data.tripCompleted === true));
+        } catch (error) {
+            setErrorMsg(error?.response?.data?.error);
+        } finally {
+            setIsLoading(false);
+        }
+    }
+    useEffect(() => {
+        getDriverBookings();
+    }, [changeBookings]);
+    return (
+        <ScrollView refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+            <View style={{
+                flex: 1,
+                padding: 10,
+                alignItems: 'center',
+                marginBottom: 40
+            }}>
+                {isLoading ? (
+                    <Loader size="large" color="blue" />
+                ) : (
+                    errorMsg || bookings.length === 0 ? (
+                        <NoFound message={"No History of Bookings"} />
+                    ) : (
+                        bookings.map((booking, index) => (
+                            <View key={index} style={[styles.bookingItem, booking.tripCompleted ? styles.disabled : null]} >
+                                {/* header content */}
+                                <View style={styles.bookingDetails}>
+                                    <View style={styles.vehicleType} >
+                                        <FontAwesome6 name="car" size={15} color="#006A67" />
+                                        <Text style={styles.tripText}>{booking?.vehicleType?.name}</Text>
+                                    </View>
+                                    <View style={[styles.tripType, booking.tripType === "one-way" ? { backgroundColor: "#FAB12F" } : { backgroundColor: "#8ABFA3" }]}>
+                                        <Text style={styles.tripText}>{booking?.tripType}</Text>
+                                    </View>
+                                </View>
+                                <View style={styles.horizontalLine} />
+                                {/* main contant */}
+                                <View style={styles.bookingDetails}>
+                                    <View>
+                                        <View style={styles.vehicleType}>
+                                            <FontAwesome6 name="location-dot" size={15} color="gray" style={{ padding: 2 }} />
+                                            <Text style={styles.pickupNdDropText}>Pickup at {"\n"}<Text style={styles.placeText}>{booking.pickupLocation.charAt(0).toUpperCase() + booking.pickupLocation.slice(1)}</Text></Text>
+                                        </View>
+                                        <View style={styles.addSpaceLine}>
+                                            <View style={styles.verticalLine} />
+                                        </View>
+                                        <View style={styles.vehicleType}>
+                                            <FontAwesome6 name="location-arrow" size={15} color="gray" style={{ padding: 2 }} />
+                                            <Text style={styles.pickupNdDropText}>Destination {"\n"}<Text style={styles.placeText}>{booking.destination.charAt(0).toUpperCase() + booking.destination.slice(1)}</Text></Text>
+                                        </View>
+                                    </View>
+                                    <View style={styles.bookingDetails}>
+                                        <Image style={{ width: 25, height: 25 }} source={require("../../assets/images/zigzag.png")} />
+                                        <Text style={styles.placeText}>{booking.kmAllowed} KM</Text>
+                                    </View>
+                                </View>
+                                <View style={styles.bookingDetails}>
+                                    <View style={[styles.tripInfo, booking.tripCompleted ? styles.btnDisabled : null]}>
+                                        <Text style={styles.tripInfoTxt} >Pickup Date</Text>
+                                        <Text style={{ fontWeight: 500, color: "white" }}>{dayMonthFormatter.format(new Date(`${booking.pickupDateTime}`)) + " " + timeFormatter.format(new Date(`${booking.pickupDateTime}`))}</Text>
+                                    </View>
+                                    <View style={[styles.tripInfo, booking.tripCompleted ? styles.btnDisabled : null]}>
+                                        <Text style={styles.tripInfoTxt}>Extras</Text>
+                                        <Text style={{ fontWeight: 500, color: "white" }}>₹{booking?.extraKmCharge}/Km</Text>
+                                    </View>
+                                </View>
+                                <View style={[styles.horizontalLine, { borderStyle: "dashed", borderColor: "#E4E0E1", borderBottomWidth: 2 }]} />
+                                <View style={styles.bookingDetails}>
+                                    <View>
+                                        <Text style={[styles.pickupNdDropText, { paddingVertical: 2 }]}>Remaining Price</Text>
+                                        <Text style={{ fontWeight: "bold" }}>₹{" " + booking.totalPayment - booking.advancePayment}</Text>
+                                        <Text style={[styles.pickupNdDropText, { fontSize: 13 }]}>Toll Permit Extra</Text>
+                                    </View>
+                                </View>
+                            </View>
+                        ))
+                    )
+                )}
+            </View>
+        </ScrollView>
+    );
+}
